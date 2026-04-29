@@ -137,6 +137,15 @@ def get_calc_power_plot(full_df, start_idx, end_idx):
                 opacity=0.6
             ), row=1, col=1)
             avg_calc = df['calculated_power'].mean()
+        # Add horizontal line for Normalized Power if available
+        if 'normalized_power' in df:
+            np_value = df['normalized_power'].iloc[0]  # same value for all rows
+            fig.add_hline(
+                y=np_value, row=1, col=1,
+                line=dict(color='magenta', width=2, dash='dash'),
+                annotation_text=f"Normalized Power: {np_value:.0f} W",
+                annotation_position="top right"
+            )
         # Add metrics as annotation or subtitle
         metrics_text = ""
         if avg_real is not None:

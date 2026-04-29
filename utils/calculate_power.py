@@ -45,11 +45,13 @@ def calculate_power(df, rider_weight, bike_weight, rolling_resistance_coefficien
     df['calculated_power'] = df['calculated_power'].clip(lower=0)
 
     # Smooth with 5-sample rolling mean
-    df['calculated_power'] = df['calculated_power'].rolling(window=5, min_periods=1).mean()
+    df['calculated_power'] = df['calculated_power'].rolling(window=10, min_periods=1).mean()
 
     # Normalized Power: 30s rolling avg -> raise to 4th power -> mean -> 4th root
     # Assumes ~1Hz recording (standard for GPS/power meters)
     rolling_30s = df['calculated_power'].rolling(window=30, min_periods=1).mean()
     normalized_power = float((rolling_30s ** 4).mean() ** 0.25)
+
+    df['normalized_power'] = float((rolling_30s ** 4).mean() ** 0.25)
 
     return normalized_power
