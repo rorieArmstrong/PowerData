@@ -1,6 +1,9 @@
 import os
 import fitparse
 import pandas as pd
+import numpy as np
+import gpxpy
+import gpxpy.gpx
 
 BASE_FOLDER = 'rides'
 
@@ -71,11 +74,89 @@ def load_fit_file(filename):
     return df
 
 def load_gpx_file(filename):
-    raise NotImplementedError("GPX file loading is not implemented yet.")
     path = os.path.join(BASE_FOLDER, filename)
     if not os.path.exists(path):
         raise FileNotFoundError(f"File {filename} not found in {BASE_FOLDER}")
-    return None
+    with open(path, 'r') as gpx:
+        gpxfile = gpxpy.parse(gpx)
+
+    data = []
+    record_types = {
+        'timestamp',
+        'position_lat', 'position_long', 'altitude',
+        'power', 'heart_rate', 'cadence',
+        'speed', 'distance', 'temperature',
+        'gps_accuracy', 'grade',
+        'enhanced_altitude', 'enhanced_speed',
+    }
+
+    types_found = set()
+    for track in gpxfile.tracks:
+        for segment in track.segments:
+            for point in segment.points:
+                row = {
+                    'timestamp': point.time,
+                    'position_lat': point.latitude,
+                    'position_long': point.longitude,
+                    'altitude': point.elevation,
+                    'heart_rate': None,
+                    'cadence': None,
+                    'temperature': None,
+                    'power' : None,
+                    'distance' : None,
+                    'gps_accuracy' : None, 
+                    'grade' : None,
+                    'enhanced_altitude' : None, 
+                    'enhanced_speed' : None
+                }
+            
+                # Deeper parsing for Garmin extensions
+                for ext in point.extensions:
+                    # Iterate through children of the TrackPointExtension tag
+                    for child in list(ext):
+                        tag = child.tag
+                        # Garmin tags often include the namespace URL in braces
+                        if 'hr' in tag:
+                            row['heart_rate'] = int(child.text)
+                        elif 'cad' in tag:
+                            row['cadence'] = int(child.text)
+                        elif 'atemp' in tag:
+                            row['temperature'] = float(child.text)
+                        elif 'power' in tag:
+                            row['power'] = float(child.text)
+
+                data.append(row)
+
+    df = pd.DataFrame(data)
+
+    # Compute distance (m) and speed (m/s) from GPS coordinates and timestamps
+    lat = np.radians(df['position_lat'])
+    lon = np.radians(df['position_long'])
+    dlat = lat.diff()
+    dlon = lon.diff()
+    a = np.sin(dlat / 2)**2 + np.cos(lat.shift()) * np.cos(lat) * np.sin(dlon / 2)**2
+    segment_dist = 2 * 6_371_000 * np.arcsin(np.sqrt(a))
+    delta_elev = df['altitude'].diff().fillna(0)
+    segment_dist = np.sqrt(segment_dist**2 + delta_elev**2)
+    df['distance'] = segment_dist.cumsum().fillna(0)
+    delta_t = df['timestamp'].diff().dt.total_seconds()
+    df['speed'] = (segment_dist / delta_t).fillna(0)
+
+    # Fill columns with NA if they are not present in the data
+    for col in record_types:
+        if col not in df.columns:
+            df[col] = None
+
+    print(f"Types found in {filename}:")
+    for metric in types_found:
+        print(metric)
+    print(f"Total records: {len(df)}")
+    # Print the nth record (values at the start may be null)
+    n = 10
+    if len(df) > n:
+        print(f"Record {n}:")
+        print(df.iloc[n])
+    return df
 
 def load_file(filename):
     print(f"Loading file: {filename}")

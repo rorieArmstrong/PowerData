@@ -1,5 +1,3 @@
-import pandas as pd
-
 def calculate_power(df, rider_weight, bike_weight, rolling_resistance_coefficient):
     # Use speed and altitude to estimate power
     # Properties we care about:
@@ -21,21 +19,13 @@ def calculate_power(df, rider_weight, bike_weight, rolling_resistance_coefficien
     gravitational_potential_energy = system_weight * g * df['altitude']
     delta_gravitational_potential_energy = gravitational_potential_energy.diff().fillna(0)
 
-    gravitational_power = delta_gravitational_potential_energy / time_steps
-    # Pad with 0 to account for diff
-    df['gravitational_power'] = pd.concat(
-        [pd.Series([0]), gravitational_power], ignore_index=True
-    )
+    df['gravitational_power'] = (delta_gravitational_potential_energy / time_steps).fillna(0)
 
 
     # Kinetic energy = 0.5 * m * v^2
     kinetic_energy = 0.5 * system_weight * (df['speed'] ** 2)
     delta_kinetic_energy = kinetic_energy.diff().fillna(0)
-    kinetic_power = delta_kinetic_energy / time_steps
-    # Pad with 0 to account for diff
-    df['kinetic_power'] = pd.concat(
-        [pd.Series([0]), kinetic_power], ignore_index=True
-    )
+    df['kinetic_power'] = (delta_kinetic_energy / time_steps).fillna(0)
 
     # Frictional resistances
     # Air resistance force = 0.5 * rho * A * C_d * v^2
@@ -67,12 +57,7 @@ def calculate_power(df, rider_weight, bike_weight, rolling_resistance_coefficien
     )
     total_resistance_force = air_resistance_force + rolling_resistance_force
 
-    frictional_power = (
-        total_resistance_force * df['speed']
-    )
-    df['frictional_power'] = frictional_power
-    # Adjust for data sampling rate
-    df['frictional_power'] *= df['timestamp'].diff().dt.total_seconds()
+    df['frictional_power'] = total_resistance_force * df['speed']
 
 
     df['calculated_power'] = (

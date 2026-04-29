@@ -24,7 +24,7 @@ def generate_line_graph(df):
             ))
         if 'speed' in df:
             fig.add_trace(go.Scatter(
-                x=x, y=df['speed'],
+                x=x, y=df['speed']*3.6,  # Convert m/s to km/h for display
                 mode='lines', name='Speed',
                 line=dict(color='purple', width=2),
                 opacity=0.7

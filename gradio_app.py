@@ -36,11 +36,11 @@ def load_and_set_df(selected_filename, filetype_filter):
     files, file_map = get_ride_files(filetype_filter)
     selected_file = file_map.get(selected_filename)
     df = None
-    if selected_file and selected_file.endswith('.fit'):
+    if selected_file and selected_file.endswith('.fit') or selected_file and selected_file.endswith('.gpx'):
         try:
             df = load_file(os.path.basename(selected_file))
         except Exception as e:
-            print(f"Error loading fit file: {e}")
+            print(f"Error loading file: {e}")
     # Set slider range based on df length
     if df is not None and not df.empty:
         max_idx = len(df) - 1

@@ -31,13 +31,13 @@ def compute_global_metrics(df):
         total_distance = "-"
     # Average speed (in km/h)
     if 'speed' in df and df['speed'].notnull().any():
-        avg_speed = df['speed'].mean() * 3.6  # m/s to km/h
+        avg_speed = df['speed'].mean()*3.6 # m/s to km/h
         avg_speed = f"{avg_speed:.1f} km/h"
     else:
         avg_speed = "-"
     # Average power (in W)
     if 'power' in df and df['power'].notnull().any():
-        avg_power = df['power'].mean()
+        avg_power = df.loc[df['power'] > 0, 'power'].mean()
         avg_power = f"{avg_power:.0f} W"
     else:
         avg_power = "-"
