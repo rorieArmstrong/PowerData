@@ -15,12 +15,19 @@ This app was developed using a personal fit file. Assumptions about data field e
 
 ## Features
 
-- Upload and analyze `.fit` and `.gpx` ride files
-- Visualize ride metrics (heart rate, cadence, speed, power, altitude) over time
+- Upload `.fit` or `.gpx` ride files, or select from the `rides` folder
+- Filter the file list by type (`.fit`, `.gpx`, or both)
+- Altitude profile for the full ride with index-based range sliders to zoom into a segment
+- Ride summary bar: total time, distance, average speed, and average power
+- Visualize ride metrics (heart rate, cadence, speed, power) over time for the selected segment
 - Interactive ride map plotting GPS data
 - Histograms for power and heart rate distributions
-- Physics-based power estimation using customizable rider and bike parameters
-- Compare real (measured) and calculated (estimated) power output
+- Physics-based power estimation with customizable parameters:
+  - Rider and bike weight
+  - Tire type (road, gravel, MTB, touring) sets the rolling resistance coefficient
+  - Riding position (upright, hoods, drops, aero, TT) sets the drag area (CdA)
+- Calculated power breakdown: gravitational, kinetic, and frictional components
+- Normalized Power displayed alongside average real and calculated power
 
 ## Installation
 
@@ -49,15 +56,18 @@ This app was developed using a personal fit file. Assumptions about data field e
    This will start a local web server and provide a link in your terminal (e.g., `http://127.0.0.1:7860/`).
 
 2. **Using the App:**
-   - Upload your `.fit` or `.gpx` ride file, or select one from the `rides` folder.
+   - Upload a `.fit` or `.gpx` ride file, or select one from the `rides` folder using the file type filter and radio buttons.
+   - Use the Start/End Index sliders to focus on a specific segment of the ride.
    - Explore your ride data with interactive plots and maps.
-   - Use the "Calculate Estimated Power" section to estimate your power output based on rider/bike parameters and compare it to your real power data.
+   - Expand the "Calculate Estimated Power" accordion, set your rider weight, bike weight, tire type, and riding position, then click **Calculate Power** to estimate power output and compare it to your recorded power data.
 
 ## Project Structure
 
 - `gradio_app.py` - Main Gradio app interface
-- `utils/` - Helper modules for loading rides, calculating metrics, and power estimation
 - `gradio_components.py` - Plotly graph generation functions
+- `utils/load_ride.py` - `.fit` and `.gpx` file parsing
+- `utils/calculate_metrics.py` - Ride summary metrics (time, distance, speed, power)
+- `utils/calculate_power.py` - Physics-based power estimation
 - `requirements.txt` - Python dependencies
 
 ---
@@ -66,8 +76,8 @@ Details about previous iterations of this project can be found in [README.old.md
 
 
 ## Future Development
-- GPX loading is not implemented
-- Define more accurate and customizable physical coefficients
+- Improve accuracy of physical constants (air density model, drivetrain losses)
+- Power curve analysis
 
 
 ![Sunshine Canyon Road](assets/sunshine_canyon_road.jpg)
