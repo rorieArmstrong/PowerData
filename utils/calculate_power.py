@@ -1,16 +1,15 @@
-def calculate_power(df, rider_weight, bike_weight, rolling_resistance_coefficient):
+def calculate_power(df, rider_weight, bike_weight, rolling_resistance_coefficient, cda=0.32):
     # Use speed and altitude to estimate power
     # Properties we care about:
     # - Gravitational energy
-    # - Kinetic energy
+    # - Kinetic energy (with rotational inertia correction)
     # - Rolling resistance
-    # - Air resistance
+    # - Air resistance (altitude-adjusted density)
     # Properties not in scope:
-    # - Wind resistance: We don't have wind speed/direction data
-    # Mechanical losses: Assume drivetrain efficiency is high enough to not care about it
+    # - Wind: no wind speed/direction data
+    # - Drivetrain losses: assumed negligible
 
-    # Constants
-    g = 9.81  # m/s^2, gravitational acceleration
+    g = 9.81  # m/s^2
     system_weight = rider_weight + bike_weight  # kg
 
     time_steps = df['timestamp'].diff().dt.total_seconds()
@@ -18,47 +17,23 @@ def calculate_power(df, rider_weight, bike_weight, rolling_resistance_coefficien
     # GPE = m * g * h
     gravitational_potential_energy = system_weight * g * df['altitude']
     delta_gravitational_potential_energy = gravitational_potential_energy.diff().fillna(0)
-
     df['gravitational_power'] = (delta_gravitational_potential_energy / time_steps).fillna(0)
 
-
     # Kinetic energy = 0.5 * m * v^2
-    kinetic_energy = 0.5 * system_weight * (df['speed'] ** 2)
+    # 1.05 factor corrects for rotational inertia of wheels (~2kg rim mass at 2x translational velocity)
+    effective_mass = system_weight * 1.05
+    kinetic_energy = 0.5 * effective_mass * (df['speed'] ** 2)
     delta_kinetic_energy = kinetic_energy.diff().fillna(0)
     df['kinetic_power'] = (delta_kinetic_energy / time_steps).fillna(0)
 
-    # Frictional resistances
-    # Air resistance force = 0.5 * rho * A * C_d * v^2
-    # where rho is air density, A is frontal area, C_d is drag coefficient, v is speed,
-    # Rolling resistance force = C_r * m * g
-    # where C_r is rolling resistance coefficient, m is mass, g is gravitational acceleration,
+    # Air density from ISA standard atmosphere formula, adjusted per-row by altitude
+    air_density = 1.225 * ((1 - 0.0000226 * df['altitude']) ** 5.256)
 
-    # Energy = Force * Distance
-    # So, Energy = Force * Speed * Time
-    # Power = Energy / Time
-    # Thus, Power = Force * Speed
-
-    air_density = 1.225  # kg/m^3, sea level standard air density
-    # TODO: Should probably adjust for altitude
-    # Using air pressure at 1-mile high at 30C
-    # TODO make this a parameter.
-    air_density = 0.96  # kg/m^3
-
-    frontal_area = 0.4  # m^2, average frontal area of a cyclist
-    # TODO: This is a guess. Maybe this should be a parameter
-    drag_coefficient = 0.76  # professional cyclist drag coefficient
-    # TODO: This is a guess and testing empirically needs a wind tunnel.
-
-    air_resistance_force = (
-        0.5 * air_density * frontal_area * drag_coefficient * (df['speed'] ** 2)
-    )
-    rolling_resistance_force = (
-        rolling_resistance_coefficient * system_weight * g
-    )
-    total_resistance_force = air_resistance_force + rolling_resistance_force
-
-    df['frictional_power'] = total_resistance_force * df['speed']
-
+    # Air resistance: F = 0.5 * rho * CdA * v^2  (CdA = frontal_area * drag_coefficient)
+    # Rolling resistance: F = Crr * m * g
+    air_resistance_force = 0.5 * air_density * cda * (df['speed'] ** 2)
+    rolling_resistance_force = rolling_resistance_coefficient * system_weight * g
+    df['frictional_power'] = (air_resistance_force + rolling_resistance_force) * df['speed']
 
     df['calculated_power'] = (
         df['gravitational_power'] +
@@ -66,8 +41,15 @@ def calculate_power(df, rider_weight, bike_weight, rolling_resistance_coefficien
         df['frictional_power']
     )
 
-    # Output power cannot be negative. This is a result of braking (or error).
+    # Negative power = braking or noise; clip to zero
     df['calculated_power'] = df['calculated_power'].clip(lower=0)
 
-    # Smooth out calculated power using a rolling window
+    # Smooth with 5-sample rolling mean
     df['calculated_power'] = df['calculated_power'].rolling(window=5, min_periods=1).mean()
+
+    # Normalized Power: 30s rolling avg -> raise to 4th power -> mean -> 4th root
+    # Assumes ~1Hz recording (standard for GPS/power meters)
+    rolling_30s = df['calculated_power'].rolling(window=30, min_periods=1).mean()
+    normalized_power = float((rolling_30s ** 4).mean() ** 0.25)
+
+    return normalized_power

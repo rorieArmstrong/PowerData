@@ -331,6 +331,17 @@ with gr.Blocks() as demo:
                 ],
                 label="Tire Type (Rolling Resistance)"
             )
+            position_dropdown = gr.Dropdown(
+                choices=[
+                    ("Upright / MTB", 0.40),
+                    ("Hoods", 0.36),
+                    ("Drops", 0.30),
+                    ("Aero drops", 0.26),
+                    ("TT / Triathlon", 0.22),
+                ],
+                value=0.36,
+                label="Position (CdA m²)"
+            )
         calc_power_btn = gr.Button("Calculate Power")
         calc_power_status = gr.Markdown("", visible=False)
 
@@ -401,20 +412,22 @@ with gr.Blocks() as demo:
     )
 
     # --- Power Calculation Logic ---
-    def do_calculate_power(df, rider_weight, bike_weight, tire_type, start_slider, end_slider):
-        # tire_type is a tuple (label, value) or just value
+    def do_calculate_power(df, rider_weight, bike_weight, tire_type, position, start_slider, end_slider):
         if isinstance(tire_type, (list, tuple)):
             rolling_resistance = float(tire_type[1])
         else:
             rolling_resistance = float(tire_type)
+        if isinstance(position, (list, tuple)):
+            cda = float(position[1])
+        else:
+            cda = float(position)
         if df is None or df.empty:
             return df, gr.update(visible=True, value="❌ No data loaded."), go.Figure()
-        # Defensive copy
         df = df.copy()
         try:
-            calculate_power(df, rider_weight, bike_weight, rolling_resistance)
+            np_watts = calculate_power(df, rider_weight, bike_weight, rolling_resistance, cda)
             fig = get_calc_power_plot(df, start_slider, end_slider)
-            return df, gr.update(visible=True, value="✅ Calculated power added to dataframe."), fig
+            return df, gr.update(visible=True, value=f"✅ Calculated power added. **Normalized Power: {np_watts:.0f} W**"), fig
         except Exception as e:
             print(e)
             return df, gr.update(visible=True, value=f"❌ Error: {e}"), go.Figure()
@@ -422,7 +435,7 @@ with gr.Blocks() as demo:
     # --- Power Calculation Button Event ---
     calc_power_btn.click(
         fn=do_calculate_power,
-        inputs=[full_df_state, rider_weight_input, bike_weight_input, tire_type_dropdown, start_slider, end_slider],
+        inputs=[full_df_state, rider_weight_input, bike_weight_input, tire_type_dropdown, position_dropdown, start_slider, end_slider],
         outputs=[full_df_state, calc_power_status, calc_power_plot]
     )
 
