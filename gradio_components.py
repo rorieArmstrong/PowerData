@@ -24,7 +24,7 @@ def generate_line_graph(df):
             ))
         if 'speed' in df:
             fig.add_trace(go.Scatter(
-                x=x, y=df['speed']*3.6,  # Convert m/s to km/h for display
+                x=x, y=(df['speed']*3.6 if 'speed' in df and df['speed'].notnull().any() else df['enhanced_speed']*3.6),  # Convert m/s to km/h for display
                 mode='lines', name='Speed',
                 line=dict(color='purple', width=2),
                 opacity=0.7
@@ -161,7 +161,7 @@ def generate_altitude_graph(df):
         else:
             x = np.arange(len(df))
         y = None
-        if 'altitude' in df:
+        if 'altitude' in df and df['altitude'].notnull().any():
             y = df['altitude']
             label = 'Altitude'
         elif 'enhanced_altitude' in df:

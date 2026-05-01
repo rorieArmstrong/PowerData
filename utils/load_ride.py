@@ -3,7 +3,6 @@ import fitparse
 import pandas as pd
 import numpy as np
 import gpxpy
-import gpxpy.gpx
 
 BASE_FOLDER = 'rides'
 

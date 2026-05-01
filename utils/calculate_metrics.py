@@ -33,6 +33,9 @@ def compute_global_metrics(df):
     if 'speed' in df and df['speed'].notnull().any():
         avg_speed = df['speed'].mean()*3.6 # m/s to km/h
         avg_speed = f"{avg_speed:.1f} km/h"
+    elif 'enhanced_speed' in df and df['enhanced_speed'].notnull().any():
+        avg_speed = df['enhanced_speed'].mean()*3.6 # m/s to km/h
+        avg_speed = f"{avg_speed:.1f} km/h"
     else:
         avg_speed = "-"
     # Average power (in W)

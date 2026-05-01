@@ -15,25 +15,39 @@ def calculate_power(df, rider_weight, bike_weight, rolling_resistance_coefficien
     time_steps = df['timestamp'].diff().dt.total_seconds()
 
     # GPE = m * g * h
-    gravitational_potential_energy = system_weight * g * df['altitude']
+    if 'altitude' in df and df['altitude'].notnull().any():
+        alt = df['altitude']
+    elif 'enhanced_altitude' in df and df['enhanced_altitude'].notnull().any():
+        alt = df['enhanced_altitude']
+    else:
+        alt = 0
+
+    if 'speed' in df and not df['speed'].isnull().all():
+        speed = df['speed']
+    elif 'enhanced_speed' in df and not df['enhanced_speed'].isnull().all():
+        speed = df['enhanced_speed']
+    else:
+        speed = 0
+
+    gravitational_potential_energy = system_weight * g * alt
     delta_gravitational_potential_energy = gravitational_potential_energy.diff().fillna(0)
     df['gravitational_power'] = (delta_gravitational_potential_energy / time_steps).fillna(0)
 
     # Kinetic energy = 0.5 * m * v^2
     # 1.05 factor corrects for rotational inertia of wheels (~2kg rim mass at 2x translational velocity)
     effective_mass = system_weight * 1.05
-    kinetic_energy = 0.5 * effective_mass * (df['speed'] ** 2)
+    kinetic_energy = 0.5 * effective_mass * (speed ** 2)
     delta_kinetic_energy = kinetic_energy.diff().fillna(0)
     df['kinetic_power'] = (delta_kinetic_energy / time_steps).fillna(0)
 
     # Air density from ISA standard atmosphere formula, adjusted per-row by altitude
-    air_density = 1.225 * ((1 - 0.0000226 * df['altitude']) ** 5.256)
+    air_density = 1.225 * ((1 - 0.0000226 * alt) ** 5.256)
 
     # Air resistance: F = 0.5 * rho * CdA * v^2  (CdA = frontal_area * drag_coefficient)
     # Rolling resistance: F = Crr * m * g
-    air_resistance_force = 0.5 * air_density * cda * (df['speed'] ** 2)
+    air_resistance_force = 0.5 * air_density * cda * (speed ** 2)
     rolling_resistance_force = rolling_resistance_coefficient * system_weight * g
-    df['frictional_power'] = (air_resistance_force + rolling_resistance_force) * df['speed']
+    df['frictional_power'] = (air_resistance_force + rolling_resistance_force) * speed
 
     df['calculated_power'] = (
         df['gravitational_power'] +
